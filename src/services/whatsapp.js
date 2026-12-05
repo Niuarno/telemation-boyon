@@ -329,7 +329,7 @@ export async function initWhatsApp() {
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
     const { version } = await fetchLatestBaileysVersion();
 
-    const useQR = process.argv.includes('--qr');
+    const useQR = !process.argv.includes('--pairing');
 
     waSocket = makeWASocket({
       version,
