@@ -5,6 +5,7 @@ import makeWASocket, {
   Browsers,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
+import qrcode from 'qrcode-terminal';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../config.js';
@@ -328,11 +329,13 @@ export async function initWhatsApp() {
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
     const { version } = await fetchLatestBaileysVersion();
 
+    const useQR = process.argv.includes('--qr');
+
     waSocket = makeWASocket({
       version,
       auth: state,
       logger: pino({ level: 'silent' }),
-      printQRInTerminal: false,
+      printQRInTerminal: useQR,
       browser: Browsers.ubuntu('Chrome'),
     });
 
@@ -342,8 +345,8 @@ export async function initWhatsApp() {
       debouncedSaveSession(authDir);
     });
 
-    // 3. If account is not registered yet, generate an 8-character Pairing Code!
-    if (!waSocket.authState.creds.registered) {
+    // 3. If account is not registered yet, generate an 8-character Pairing Code (unless --qr is passed)
+    if (!waSocket.authState.creds.registered && !useQR) {
       const rawPhone = config.whatsapp.phoneNumber || process.env.WHATSAPP_PHONE_NUMBER || '8801974962406';
       const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
 
@@ -368,7 +371,12 @@ export async function initWhatsApp() {
 
     // 4. Connection lifecycle handler
     waSocket.ev.on('connection.update', async (update) => {
-      const { connection, lastDisconnect } = update;
+      const { connection, lastDisconnect, qr } = update;
+
+      if (qr && useQR) {
+        console.log('\n📱 [WhatsApp] Scan this QR code with WhatsApp (Linked Devices > Link a Device):');
+        qrcode.generate(qr, { small: true });
+      }
 
       if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
